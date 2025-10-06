@@ -53,7 +53,7 @@ Route::prefix('admin')->group(function () {
     // Protected admin routes - use auth middleware
     Route::middleware(['auth'])->group(function () {
         // Dashboard
-        Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+        Route::middleware(['auth', 'role:admin'])->name('admin.')->group(function () {
             Route::get('/dashboard', [AdminController::class, 'index'])->name('dashboard');
             Route::get('/dashboard/stats', [AdminController::class, 'getStats'])->name('dashboard.stats');
 
@@ -62,7 +62,14 @@ Route::prefix('admin')->group(function () {
 
             // Approve sanction for a case meeting
             Route::post('/sanctions/{sanction}/approve', [AdminController::class, 'approveSanction'])->name('sanctions.approve');
+
+            // Reject sanction
+            Route::post('/sanctions/{sanction}/reject', [AdminController::class, 'rejectSanction'])->name('sanctions.reject');
+
+            // Update sanction
+            Route::put('/sanctions/{sanction}', [AdminController::class, 'updateSanction'])->name('sanction.update');
         });
+        // Dashboard
 
         Route::get('/', [AdminController::class, 'index'])->name('admin.dashboard');
         Route::post('/logout', [AdminController::class, 'logout'])->name('admin.logout');
