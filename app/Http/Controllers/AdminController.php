@@ -536,11 +536,14 @@ public function forwardedCases()
         return $response;
     }
 
-    $caseMeetings = \App\Models\CaseMeeting::with(['student', 'sanctions'])
-        ->where('status', 'forwarded')
+    $forwardedSanctions = \App\Models\Sanction::with(['caseMeeting.student', 'violation'])
+        ->whereHas('caseMeeting', function($q) {
+            $q->where('status', 'forwarded');
+        })
+        ->where('is_approved', false)
         ->paginate(10);
 
-    return view('admin.forwarded-cases', compact('caseMeetings'));
+    return view('admin.forwarded-cases', compact('forwardedSanctions'));
 }
 
 public function approveSanction(\App\Models\Sanction $sanction)
@@ -588,6 +591,64 @@ public function approveSanction(\App\Models\Sanction $sanction)
             'message' => 'An error occurred while approving the sanction.'
         ], 500);
     }
+}
+
+public function rejectSanction(\App\Models\Sanction $sanction)
+{
+    $user = auth()->user();
+
+    if (!$user->hasRole('admin')) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Unauthorized. Only admins can reject sanctions.'
+        ], 403);
+    }
+
+    if ($sanction->is_approved) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Sanction is already approved.'
+        ], 400);
+    }
+
+    try {
+        $sanction->update([
+            'is_approved' => false, // or add a rejected status
+            'notes' => ($sanction->notes ? $sanction->notes . ' | ' : '') . 'Rejected by ' . $user->name . ' at ' . now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Sanction rejected.'
+        ]);
+    } catch (\Exception $e) {
+        \Log::error('Error rejecting sanction: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'An error occurred while rejecting the sanction.'
+        ], 500);
+    }
+}
+
+
+
+public function updateSanction(Request $request, \App\Models\Sanction $sanction)
+{
+    if ($response = $this->checkAdminAuth()) {
+        return $response;
+    }
+
+    $request->validate([
+        'sanction' => 'required|string|max:1000',
+        'notes' => 'nullable|string|max:1000',
+    ]);
+
+    $sanction->update([
+        'sanction' => $request->sanction,
+        'notes' => $request->notes,
+    ]);
+
+    return redirect()->route('admin.forwarded.cases')->with('success', 'Sanction updated successfully.');
 }
 // REMOVED: generateAdmin() method
 // This functionality has been moved to UserManagementController->storeAdmin()
